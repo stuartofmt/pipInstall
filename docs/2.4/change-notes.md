@@ -1,6 +1,14 @@
-# pipInstall2 2.4.1 - change notes
+# pipInstall2 2.4.2 - change notes
 
 What changed since pipInstall2 2.1.0 ([2.1 documentation](../2.1/README.md)), newest first. The changes in versions 2.1.1 to 2.3.0 are included: they are part of 2.4. See [README.md](README.md) for what pipInstall2 does and how to use it.
+
+## Version 2.4.2 - Stuart Strolin
+
+- If pipInstall2 is stopped (SIGTERM, e.g. when DSF or the plugin service stops, or Ctrl-C), it now logs `Stopped by SIGTERM - the install did not finish`, ends the pip command it started, removes its pip cache folder and exits with code 9. Previously it ended at once with nothing logged: its `pip-cache-...` folder was left in the venv, and the pip command it had started could carry on changing the venv on its own. Ctrl-C gave a Python traceback and exit code 1
+- A `pip-cache-...` folder left in the venv by a run that did not finish (e.g. the power was lost) is removed by the next run. Previously each one stayed until the venv was rebuilt
+- A run that did not finish leaves the file `pipInstall2.running` in the venv folder, and the next run rebuilds the venv, logging `the last run did not finish, so packages may be partly installed`. Previously a package pip was stopped part way through installing could look installed and be skipped
+
+- A `pip check` problem of a system package the plugin requested, which this install did not change, no longer stops pipInstall2 with exit code 16. It is listed in the summary as a note. E.g. `["python-dateutil"]` exited with 16 because Debian's python-dateutil requires `tzdata`, which apt provides without pip knowing. Problems involving a package in the venv still give exit code 16
 
 ## Version 2.4.1 - Stuart Strolin
 
