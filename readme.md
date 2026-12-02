@@ -100,8 +100,9 @@ The venv is created at `<plugin path>/venv`, with the Python that runs pipInstal
   - there is no venv yet
   - it was made for a different Python version (e.g. after upgrading from Bookworm, Python 3.11, to Trixie, Python 3.13)
   - its python does not run, or it cannot see the system's packages
+  - the last run did not finish (it was stopped, or the power was lost), so a package may be only partly installed. While a run is changing the venv, the file `pipInstall2.running` is in the venv folder; if it is still there at the start of the next run, that run did not finish
   - [`--clear`](special_cases.md#special-entries) is in the package list
-- pip uses a download cache of its own for each run (a folder in the venv folder, deleted at the end), so a package is downloaded only once per run. The user's own pip cache is not used.
+- pip uses a download cache of its own for each run (a `pip-cache-...` folder in the venv folder, deleted at the end), so a package is downloaded only once per run. The user's own pip cache is not used. A cache folder left by a run that did not finish is removed by the next run.
 - pip in the venv is upgraded to the latest version (with setuptools on Python 3.11). Without a network this is skipped after a few seconds, with a warning in the log, and the pip that came with Python is used (e.g. pip 23.0.1 on Bookworm).
 - The venv can see the system's Python packages (e.g. packages installed with `apt`). Packages installed in the venv take priority over system packages with the same name.
 
@@ -150,7 +151,9 @@ If every package installed, packages in the venv that nothing in the package lis
 
 ### 7. Check the packages work together
 
-`pip check` is run to find installed packages whose own requirements are not met, e.g. a package that needs `numpy>=2` when `numpy<2` was requested. This matters most after the one-at-a-time fallback, where each package is installed without regard to the others. Only problems involving the plugin's packages count: packages it requested, packages installed in its venv, and system packages that need a different version of a package installed in the venv. Problems only between system packages are logged with `--verbose` and otherwise ignored.
+`pip check` is run to find installed packages whose own requirements are not met, e.g. a package that needs `numpy>=2` when `numpy<2` was requested. This matters most after the one-at-a-time fallback, where each package is installed without regard to the others. Only problems the install can have caused count, i.e. ones involving a package in the venv: a package in the venv with a missing or wrong requirement, or a system package that needs a different version of a package in the venv. These stop pipInstall2 with exit code 16.
+
+A system package the plugin requested may report a requirement that pip cannot see, because apt provides it without pip's information (e.g. Debian's `python-dateutil` requires `tzdata`, `apt-listchanges` requires `debconf`). This install did not change these packages, so they are listed in the summary as a note and do not change the exit code. Problems only between other system packages are logged with `--verbose` and otherwise ignored.
 
 ### 8. Report
 
@@ -218,7 +221,7 @@ Both paths should be fully qualified. DSF supplies these when it installs a plug
 | 6 | Problem creating the virtual environment (the log gives the reason), or `<plugin path>/venv` is a symbolic link or outside the plugin folder |
 | 7 | Manifest is not a properly formatted json file, has no `name`, or `sbcPythonDependencies` is not a list of strings |
 | 8 | `pip freeze` failed |
-| 9 | Unexpected error - the log has the details (Python traceback) |
+| 9 | Unexpected error - the log has the details (Python traceback) - or pipInstall2 was stopped (SIGTERM, e.g. DSF stopping, or Ctrl-C) before it finished. The next run rebuilds the venv |
 | 10 | One or more packages failed to install |
 | 11 | Invalid package entry (could not be understood), a version condition on an import name such as `gi>=3.40` (see [Package names and import names](special_cases.md#package-names-and-import-names)), or a pip option such as `-r` or `--extra-index-url` (see [Not supported](special_cases.md#not-supported)) |
 | 12 | Could not get site-packages information from the venv |
